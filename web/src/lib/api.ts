@@ -1,0 +1,61 @@
+const TOKEN_KEY = 'loan.token';
+const PRE_TOKEN_KEY = 'loan.pre_token';
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+export function setToken(t: string | null) {
+  if (t) localStorage.setItem(TOKEN_KEY, t);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+export function getPreToken(): string | null {
+  return localStorage.getItem(PRE_TOKEN_KEY);
+}
+export function setPreToken(t: string | null) {
+  if (t) localStorage.setItem(PRE_TOKEN_KEY, t);
+  else localStorage.removeItem(PRE_TOKEN_KEY);
+}
+
+export interface ApiError {
+  status: number;
+  code: string;
+  message: string;
+  body?: unknown;
+}
+
+export async function api<T = unknown>(
+  path: string,
+  opts: { method?: string; body?: unknown; usePreToken?: boolean } = {},
+): Promise<T> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const token = opts.usePreToken ? getPreToken() : getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`/api${path}`, {
+    method: opts.method ?? 'GET',
+    headers,
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const text = await res.text();
+  const body = text ? safeJson(text) : null;
+  if (!res.ok) {
+    const err: ApiError = {
+      status: res.status,
+      code: (body as { error?: string })?.error ?? 'http_error',
+      message: (body as { message?: string })?.message ?? res.statusText,
+      body,
+    };
+    throw err;
+  }
+  return body as T;
+}
+
+function safeJson(s: string): unknown {
+  try { return JSON.parse(s); } catch { return s; }
+}
+
+export function inr(amount: string | number | null | undefined): string {
+  if (amount === null || amount === undefined || amount === '') return '—';
+  const n = typeof amount === 'string' ? Number(amount) : amount;
+  if (!Number.isFinite(n)) return '—';
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(n);
+}
