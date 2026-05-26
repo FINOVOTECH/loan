@@ -6,7 +6,9 @@ import { pool } from '../db/pool.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const migrationsDir = path.resolve(__dirname, '../../../db/migrations');
+// Migrations live at api/db/migrations. Works for both tsx (src/scripts) and
+// compiled (dist/scripts) since both are two levels under api/.
+const migrationsDir = path.resolve(__dirname, '../../db/migrations');
 
 async function run() {
   if (!fs.existsSync(migrationsDir)) {

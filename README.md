@@ -20,7 +20,7 @@ Default admin (from `.env`): `admin@example.com` / `Admin@12345` — change on f
 
 ## Layout
 
-- `db/migrations/` — SQL schema (single source of truth)
+- `api/db/migrations/` — SQL schema (single source of truth)
 - `api/` — Express REST API
 - `web/` — React frontend
 - `docker-compose.yml` — local Postgres + Adminer

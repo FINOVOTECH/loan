@@ -16,11 +16,26 @@ import { alertsRouter } from './routes/alerts.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
-const port = Number(process.env.API_PORT ?? 4000);
-const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173';
+// Render/Railway inject PORT; fall back to API_PORT then 4000 for local dev.
+const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000);
+
+// CORS_ORIGIN may be a comma-separated list, and Render injects a bare host
+// (no scheme) — normalise each to a full origin the browser will send.
+function normalizeOrigins(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((o) => (/^https?:\/\//.test(o) ? o : `https://${o}`));
+}
+const corsRaw = (process.env.CORS_ORIGIN ?? 'http://localhost:5173').trim();
+// `*` → allow any origin. Safe here because auth is a Bearer JWT in a header
+// (no cookies), so there's no CSRF surface. Lock down to your frontend URL in
+// production by setting CORS_ORIGIN to e.g. https://loan-web.onrender.com.
+const corsOption = corsRaw === '*' ? true : normalizeOrigins(corsRaw);
 
 app.use(helmet());
-app.use(cors({ origin: corsOrigin, credentials: false }));
+app.use(cors({ origin: corsOption, credentials: false }));
 app.use(express.json({ limit: '256kb' }));
 
 app.get('/health', (_req, res) => res.json({ ok: true }));

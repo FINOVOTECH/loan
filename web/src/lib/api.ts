@@ -23,6 +23,21 @@ export interface ApiError {
   body?: unknown;
 }
 
+// In dev, VITE_API_URL is unset → we call the relative `/api` path and Vite's
+// proxy forwards it to the local API (stripping `/api`). In production, set
+// VITE_API_URL to the deployed API origin (e.g. https://loan-api.onrender.com)
+// and we call it directly. CORS on the API must allow the frontend origin.
+// Render's blueprint injects a bare host (no scheme), so prepend https:// when
+// the value isn't already a URL or relative path.
+function resolveApiBase(): string {
+  const raw = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
+  if (!raw) return '/api';
+  const noTrail = raw.replace(/\/$/, '');
+  if (/^https?:\/\//.test(noTrail) || noTrail.startsWith('/')) return noTrail;
+  return `https://${noTrail}`;
+}
+const API_BASE = resolveApiBase();
+
 export async function api<T = unknown>(
   path: string,
   opts: { method?: string; body?: unknown; usePreToken?: boolean } = {},
@@ -30,7 +45,7 @@ export async function api<T = unknown>(
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const token = opts.usePreToken ? getPreToken() : getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method: opts.method ?? 'GET',
     headers,
     body: opts.body ? JSON.stringify(opts.body) : undefined,

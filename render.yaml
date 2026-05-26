@@ -1,0 +1,71 @@
+# Render Blueprint for the Loan Ledger.
+# Deploy: push this repo to GitHub, then on Render → "New +" → "Blueprint" →
+# pick this repo. Render reads this file and provisions all three resources.
+# Docs: https://render.com/docs/blueprint-spec
+
+databases:
+  - name: loan-db
+    databaseName: loanapp
+    user: loan
+    plan: free            # free tier; bump to "basic" for production durability
+    postgresMajorVersion: "16"
+
+services:
+  # ---------------------------------------------------------------- API
+  - type: web
+    name: loan-api
+    runtime: node
+    plan: free
+    rootDir: api
+    buildCommand: npm ci && npm run build
+    # Run pending migrations before each deploy goes live, then seed the admin
+    # (seed is idempotent — skips if the admin already exists).
+    preDeployCommand: node dist/scripts/migrate.js && node dist/scripts/seed.js
+    startCommand: node dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: loan-db
+          property: connectionString
+      - key: DATABASE_SSL
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true          # Render generates a strong random value
+      - key: TOTP_ENCRYPTION_KEY
+        generateValue: true
+      - key: TOTP_ISSUER
+        value: LoanLedger
+      # CORS. Defaults to "*" so the frontend works on first deploy (safe here —
+      # auth is a Bearer JWT, no cookies, so no CSRF). After deploy, set this to
+      # your frontend URL (e.g. https://loan-web.onrender.com) to lock it down.
+      - key: CORS_ORIGIN
+        value: "*"
+      # Seed admin — CHANGE THESE in the Render dashboard before first deploy,
+      # or set them here. The seed only runs once (idempotent).
+      - key: SEED_ADMIN_EMAIL
+        sync: false            # prompt in dashboard (don't hardcode)
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+
+  # ---------------------------------------------------------------- Frontend
+  - type: web
+    name: loan-web
+    runtime: static
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    # SPA fallback so client-side routes (/loans, /alerts, …) resolve.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      # Bake the API origin into the Vite build so the SPA calls the API directly.
+      - key: VITE_API_URL
+        fromService:
+          name: loan-api
+          type: web
+          property: host        # → https://loan-api.onrender.com
