@@ -33,3 +33,4 @@ Default admin (from `.env`): `admin@example.com` / `Admin@12345` — change on f
 - Closed FYs are immutable except via reversal
 - Audit log on every mutation
 - Mobile-first responsive UI
+# loan
